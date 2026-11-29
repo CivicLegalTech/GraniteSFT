@@ -30,11 +30,13 @@ The project's longer-term direction is to support those experiments only when th
 
 ## Quick start: local policy retrieval
 
-Use Python 3.10 or later. See [VENV_SETUP.md](VENV_SETUP.md) for environment setup and platform-specific CUDA notes. Install the project requirements in your active environment:
+Use Python 3.10 or later. See [VENV_SETUP.md](VENV_SETUP.md) for environment setup and platform-specific CUDA notes. Install the dependencies for the implemented policy retrieval assistant:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
+
+The optional QLoRA/SFT package list is in `requirements-training.txt`. It is provided for future training work; this repository does not yet include a runnable trainer. Follow the platform-specific PyTorch/CUDA setup in [VENV_SETUP.md](VENV_SETUP.md) before installing that optional set.
 
 Set `OPD_POLICY_DIR` to a local folder containing policy PDFs. You can instead place the PDFs in the default `data/raw/OPD_Policies` directory.
 
@@ -69,6 +71,8 @@ Keep source provenance and policy versions with your data-management process, re
 
 - `config/qlora.yaml`: example model, quantization, LoRA, and training settings.
 - `config/policy_rag.yaml`: local PDF and retrieval settings.
+- `requirements.txt`: dependencies for the implemented local policy assistant.
+- `requirements-training.txt`: optional QLoRA/SFT packages; no trainer is included yet.
 - `src/granitesft/policy_rag.py`: PDF extraction, local indexing, retrieval, and extractive cited answers.
 - `scripts/policy_assistant.py`: command-line interface for indexing and querying.
 - `tests/test_policy_rag.py`: focused policy-retrieval tests.

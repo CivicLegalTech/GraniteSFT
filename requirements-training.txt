@@ -1,0 +1,10 @@
+# Optional packages for future QLoRA/SFT training experiments.
+# The repository does not yet include a runnable trainer.
+-r requirements.txt
+torch>=2.4
+transformers>=4.56
+trl>=0.11
+peft>=0.13
+accelerate>=1.0
+datasets>=3.0
+bitsandbytes>=0.45
