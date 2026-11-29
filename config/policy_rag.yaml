@@ -1,0 +1,13 @@
+documents:
+  # Override with OPD_POLICY_DIR to use an external folder.
+  directory: data/raw/OPD_Policies
+
+index:
+  file: data/processed/opd_policy_chunks.jsonl
+
+chunking:
+  max_chars: 1800
+  overlap_chars: 250
+
+retrieval:
+  top_k: 5
