@@ -1,46 +1,42 @@
 # GraniteSFT
 
-A modular starter project for supervised fine-tuning of IBM Granite models with Hugging Face Transformers, TRL, PEFT, and QLoRA. The scaffold does not download a model or dataset and does not start training.
+GraniteSFT is an open-source experimental project for exploring Granite model customization and policy-grounded question answering. It currently provides QLoRA configuration examples and a local Orlando Police Department (OPD) policy retrieval assistant.
 
-## Project layout
+## Project status
 
-- `config/`: model, quantization, LoRA, and training settings.
-- `data/raw/`: source datasets; contents are ignored by Git.
-- `data/processed/`: normalized examples ready for tokenization.
-- `data/splits/`: reproducible train, validation, and test splits.
-- `scripts/`: small command-line entry points for preparation, training, and evaluation.
-- `src/granitesft/data/`: dataset loading, validation, and formatting.
-- `src/granitesft/modeling/`: model and tokenizer loading, quantization, and adapter setup.
-- `src/granitesft/training/`: TRL supervised fine-tuning orchestration.
-- `src/granitesft/evaluation/`: generation and task metrics.
-- `src/granitesft/policy_rag.py`: local PDF chunking, policy retrieval, and grounded generation.
-- `config/policy_rag.yaml`: OPD PDF source, chunking, and retrieval settings.
-- `scripts/policy_assistant.py`: build and query the local policy index.
-- `adapters/`: saved PEFT adapters; artifacts are ignored by Git.
-- `evaluations/`: evaluation reports and generated outputs; artifacts are ignored by Git.
-- `logs/`: local run logs; contents are ignored by Git.
+The repository is a **starter scaffold, not an end-to-end fine-tuning system**. It does not currently include an SFT trainer, a curated training dataset, or trained model weights. The QLoRA configuration is an example configuration; it does not start training or guarantee that a model will fit on a particular GPU.
 
-## Hardware notes
+The working policy assistant uses OPD policy documents for local retrieval. It does **not** train or fine-tune a model on those documents.
 
-The starter config uses 4-bit NF4 quantization, FP16, LoRA rank 8, micro-batch size 1, gradient accumulation, and gradient checkpointing. These settings reduce memory use but do not guarantee that a given model fits. Start with the smallest Granite checkpoint available, a short sequence length, and a tiny dataset; monitor GPU memory before scaling up. A 4 GiB GPU is especially constrained, and the Windows CUDA/bitsandbytes combination must be verified in the project environment before training.
+## Why OPD policy documents?
 
-See [VENV_SETUP.md](VENV_SETUP.md) for environment setup and CUDA checks.
+Police policies offer a focused, procedural domain for experimenting with policy search and, in the future, carefully reviewed domain-specific SFT examples. But policy documents are not automatically easy or suitable to train on: raw policy text is not a ready-made instruction dataset. Reliable SFT would require turning verified policy into high-quality instruction/response examples, preserving source and version information, and having qualified reviewers check the examples for accuracy and safety.
 
-## Data format
+The project's longer-term direction is to support those experiments only when the source materials' terms permit the intended use and the resulting examples have been reviewed. This repository does not claim that such a training dataset or training workflow already exists.
 
-Use JSON Lines for processed examples. Each line should contain a `messages` array in the standard chat format, for example:
+## What works today
 
-```json
-{"messages":[{"role":"user","content":"Explain quantization briefly."},{"role":"assistant","content":"Quantization represents values with fewer bits to reduce memory use."}]}
+- Extracts text and page metadata from locally supplied PDFs.
+- Builds a local BM25 index and retrieves relevant passages.
+- Returns verbatim policy sentences with policy and page citations.
+- Runs locally; the assistant does not call a hosted language model or generate policy paraphrases.
+- Includes example QLoRA and policy-retrieval configuration files.
+
+## What is not included
+
+- A runnable QLoRA/SFT trainer or training-data preparation pipeline.
+- An SFT dataset, evaluation set, model checkpoint, or adapter.
+- OPD policy PDFs or the extracted policy index.
+
+## Quick start: local policy retrieval
+
+Use Python 3.10 or later. See [VENV_SETUP.md](VENV_SETUP.md) for environment setup and platform-specific CUDA notes. Install the project requirements in your active environment:
+
+```powershell
+python -m pip install -r requirements.txt
 ```
 
-Keep raw source data and any sensitive data out of version control. Confirm dataset usage rights and remove private information before fine-tuning.
-
-## Local OPD policy assistant
-
-The policy assistant reads the PDFs from the configured directory in `config/policy_rag.yaml` or the `OPD_POLICY_DIR` environment variable; it does not copy them into the project. It extracts page text and source metadata into a local JSONL index under `data/processed/`, which is ignored by Git. The index is lexical (BM25), works offline, and retains policy/page citations.
-
-Install the requirements in the active Python environment, then from the project root run:
+Set `OPD_POLICY_DIR` to a local folder containing policy PDFs. You can instead place the PDFs in the default `data/raw/OPD_Policies` directory.
 
 ```powershell
 $env:OPD_POLICY_DIR = "C:\path\to\OPD_Policies"
@@ -49,8 +45,43 @@ python scripts/policy_assistant.py search "What does policy 1101.7 say about AED
 python scripts/policy_assistant.py ask "What does policy 1101.7 say about AEDs?"
 ```
 
-The environment variable is optional when policy PDFs are placed in `data/raw/OPD_Policies`.
+`search` displays retrieved passages. `ask` selects verbatim sentences from those passages and includes citations; it does not use a model to compose a new policy answer. Scanned PDFs without extractable text require OCR before indexing.
 
-`search` displays the retrieved passages. `ask` ranks and returns verbatim sentences from those passages with policy/page citations; it does not ask a language model to paraphrase policy. Verify the current official source before relying on it. This assistant is a reference aid, not a substitute for official policy or training. Scanned PDFs without extractable text need OCR before indexing.
+## Policy data, rights, and responsible use
 
-This retrieval workflow is not SFT: it grounds answers in the current documents without training model weights. SFT examples should be added separately only after policy experts review them.
+OPD policy documents are external source materials, not project code. They are **not included** in this repository, and the project's GPL license does not apply to them. Obtain documents from an appropriate source and independently verify the source terms before copying, indexing, redistributing, converting them into training examples, or using them to train a model. Public availability alone does not establish permission for every use.
+
+The local index is derived from the documents and may contain their text. It is also excluded from version control. Do not upload policy PDFs, extracted indexes, personal information, or other materials unless you have confirmed you have the right to share them.
+
+This is an experimental reference aid, not an official Orlando Police Department system, a substitute for official policy, or a substitute for professional training. Policies may change, and retrieval can miss relevant passages. Verify citations against the current authoritative source before relying on any result. Do not use this project as the sole basis for operational, legal, employment, or safety decisions.
+
+## Future SFT data format
+
+If you create a rights-cleared, expert-reviewed SFT dataset, the scaffold's documented format is JSON Lines with one chat example per line:
+
+```json
+{"messages":[{"role":"user","content":"Explain the procedure in the reviewed policy excerpt."},{"role":"assistant","content":"A reviewed response grounded in the cited policy."}]}
+```
+
+Keep source provenance and policy versions with your data-management process, remove unnecessary personal information, and create train/validation/test splits that avoid leakage. The example above is a format illustration, not an existing project training example.
+
+## Repository layout
+
+- `config/qlora.yaml`: example model, quantization, LoRA, and training settings.
+- `config/policy_rag.yaml`: local PDF and retrieval settings.
+- `src/granitesft/policy_rag.py`: PDF extraction, local indexing, retrieval, and extractive cited answers.
+- `scripts/policy_assistant.py`: command-line interface for indexing and querying.
+- `tests/test_policy_rag.py`: focused policy-retrieval tests.
+- `data/`, `adapters/`, `evaluations/`, and `logs/`: local working locations; generated or private contents are excluded by `.gitignore`.
+
+## Hardware notes
+
+The example QLoRA settings use 4-bit NF4 quantization, FP16, LoRA rank 8, micro-batch size 1, gradient accumulation, and gradient checkpointing. These choices can reduce memory use, but they do not guarantee compatibility or fit for a particular model, GPU, operating system, or library version. Start with a small checkpoint and short sequence length, and verify the CUDA/bitsandbytes setup before attempting training.
+
+## License
+
+Project code is licensed under the GNU General Public License, version 3 only (GPL-3.0-only); see [LICENSE](LICENSE). This code license does not grant rights to OPD policy documents, model weights, datasets, or other third-party materials.
+
+## Contributions
+
+Contributions to code, tests, and documentation are welcome. Do not submit policy documents, extracted policy indexes, datasets, personal information, model weights, or adapters unless their distribution rights have been confirmed.
