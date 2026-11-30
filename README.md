@@ -9,17 +9,14 @@ The repository includes local RAG indexes and scripts for OPD policies, Florida
 2026 statutes, and civil-cases opinions. It also includes a runnable QLoRA/SFT
 scaffold.
 
-Included public source files and generated artifacts may include:
+The repository does not include the following files:
 
-- Locally downloaded civil-cases opinions
-- The 2026 Florida statutes corpus
-- Generated retrieval indexes
-- Experimental LoRA/SFT adapter weights
+- Rights-cleared or expert-reviewed training examples
+- Approved or production-ready adapter weights
+- Statute corpora
+- Civil-cases downloads
 
-The included civil-cases and statute files are research corpora, not
-expert-reviewed training examples or approved legal guidance. OPD policy PDFs
-are not included because no PDF files are currently present in the local source
-folder.
+External corpora and source files must be obtained and reviewed separately.
 
 The working policy assistant uses OPD policy documents for local retrieval. It does **not** train or fine-tune a model on those documents.
 

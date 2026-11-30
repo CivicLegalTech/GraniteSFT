@@ -1,7 +1,7 @@
 documents:
   # Local retrieval input only; policy PDFs are not SFT training data.
   # Override with OPD_POLICY_DIR to use an external folder.
-  directory: data/raw/OPD_Policies
+  directory: corpora/opd-policies
 
 index:
   file: data/processed/opd_policy_chunks.jsonl
