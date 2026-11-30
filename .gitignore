@@ -17,6 +17,8 @@ data/splits/*
 !data/splits/.gitkeep
 adapters/*
 !adapters/.gitkeep
+models/*
+!models/.gitkeep
 evaluations/*
 !evaluations/.gitkeep
 logs/*

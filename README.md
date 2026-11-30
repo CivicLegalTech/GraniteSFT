@@ -3,8 +3,10 @@
 GraniteSFT is an open-source experimental project for exploring Granite model customization and policy-grounded question answering. It currently provides QLoRA configuration examples and a local Orlando Police Department (OPD) policy retrieval assistant.
 
 ## Project status
-
-The repository is a **starter scaffold, not an end-to-end fine-tuning system**. It does not currently include an SFT trainer, a curated training dataset, or trained model weights. The QLoRA configuration is an example configuration; it does not start training or guarantee that a model will fit on a particular GPU.
+The repository includes a runnable local QLoRA/SFT scaffold and policy-RAG retrieval
+assistant. It does not include rights-cleared, expert-reviewed training examples or
+trained adapter weights. The training pipeline can convert the existing local policy
+chunks into chat examples, but those examples must be reviewed before responsible use.
 
 The working policy assistant uses OPD policy documents for local retrieval. It does **not** train or fine-tune a model on those documents.
 
@@ -24,8 +26,8 @@ The project's longer-term direction is to support those experiments only when th
 
 ## What is not included
 
-- A runnable QLoRA/SFT trainer or training-data preparation pipeline.
-- An SFT dataset, evaluation set, model checkpoint, or adapter.
+- Rights-cleared, expert-reviewed SFT examples and an evaluation set.
+- A trained model checkpoint or adapter.
 - OPD policy PDFs or the extracted policy index.
 
 ## Quick start: local policy retrieval
@@ -49,6 +51,53 @@ python scripts/policy_assistant.py ask "What does policy 1101.7 say about AEDs?"
 
 `search` displays retrieved passages. `ask` selects verbatim sentences from those passages and includes citations; it does not use a model to compose a new policy answer. Scanned PDFs without extractable text require OCR before indexing.
 
+## Unified authority research
+
+Search OPD policies, Florida 2026 statutes, and civil-cases opinions as separate
+source types:
+
+```powershell
+python scripts/analyze_authorities.py "probable cause arrest qualified immunity" --authorities all --top-k 5
+python scripts/analyze_authorities.py "Florida Statutes section 901.15" --authorities statutes --top-k 3
+python scripts/analyze_authorities.py "What does OPD policy require for AED inspections?" --authorities policies --top-k 5
+```
+
+The analyzer returns verbatim evidence, source metadata, retrieval scores, and
+provenance warnings. It does not present retrieved text as a legal conclusion.
+
+## Quick start: local QLoRA training
+
+The training workflow requires a CUDA-enabled NVIDIA GPU and rights-cleared,
+reviewed chat data. A current policy chunk file is supplied only as a technical
+example; it is not automatically approved training data.
+
+```powershell
+python scripts/prepare_training_data.py
+python scripts/train.py --dry-run
+python scripts/train.py
+```
+
+To prepare grounded reference-based examples from the Florida 2026 statutes and
+OPD policy text:
+
+```powershell
+python scripts/prepare_grounded_training_data.py
+python scripts/train.py --dry-run
+```
+
+Civil-cases opinions are excluded from the supervised dataset until their
+holdings and provenance are expert-reviewed. The generated examples require
+answers to remain inside the supplied statute or policy context.
+
+The prepared chat examples are written to `data/processed/train.jsonl` and
+`data/processed/validation.jsonl`. `--dry-run` verifies the model, tokenizer,
+dataset, quantization, LoRA, and trainer configuration without updating weights.
+The adapter is saved under `adapters/granite-qlora` after a real training run.
+
+The data preparer performs policy-level splitting, so pages from the same policy
+do not cross between training and validation. Examples include retrieved context
+and require the model to answer only from that context or report insufficiency.
+
 ## Policy data, rights, and responsible use
 
 OPD policy documents are external source materials, not project code. They are **not included** in this repository, and the project's GPL license does not apply to them. Obtain documents from an appropriate source and independently verify the source terms before copying, indexing, redistributing, converting them into training examples, or using them to train a model. Public availability alone does not establish permission for every use.
@@ -57,24 +106,31 @@ The local index is derived from the documents and may contain their text. It is 
 
 This is an experimental reference aid, not an official Orlando Police Department system, a substitute for official policy, or a substitute for professional training. Policies may change, and retrieval can miss relevant passages. Verify citations against the current authoritative source before relying on any result. Do not use this project as the sole basis for operational, legal, employment, or safety decisions.
 
-## Future SFT data format
+## SFT data format
 
-If you create a rights-cleared, expert-reviewed SFT dataset, the scaffold's documented format is JSON Lines with one chat example per line:
+The scaffold writes JSON Lines chat examples for TRL. Each line has a `messages`
+array containing system, user, and assistant turns:
 
 ```json
 {"messages":[{"role":"user","content":"Explain the procedure in the reviewed policy excerpt."},{"role":"assistant","content":"A reviewed response grounded in the cited policy."}]}
 ```
 
-Keep source provenance and policy versions with your data-management process, remove unnecessary personal information, and create train/validation/test splits that avoid leakage. The example above is a format illustration, not an existing project training example.
+Keep source provenance and policy versions with your data-management process,
+remove unnecessary personal information, and create train/validation/test splits
+that avoid leakage.
 
 ## Repository layout
 
 - `config/qlora.yaml`: example model, quantization, LoRA, and training settings.
 - `config/policy_rag.yaml`: local PDF and retrieval settings.
 - `requirements.txt`: dependencies for the implemented local policy assistant.
-- `requirements-training.txt`: optional QLoRA/SFT packages; no trainer is included yet.
+- `requirements-training.txt`: optional QLoRA/SFT packages.
 - `src/granitesft/policy_rag.py`: PDF extraction, local indexing, retrieval, and extractive cited answers.
+- `src/granitesft/training/data.py`: chat training-data preparation.
+- `src/granitesft/training/train.py`: local QLoRA/SFT trainer.
 - `scripts/policy_assistant.py`: command-line interface for indexing and querying.
+- `scripts/prepare_training_data.py`: create train and validation JSONL splits.
+- `scripts/train.py`: dry-run or launch QLoRA training.
 - `tests/test_policy_rag.py`: focused policy-retrieval tests.
 - `data/`, `adapters/`, `evaluations/`, and `logs/`: local working locations; generated or private contents are excluded by `.gitignore`.
 

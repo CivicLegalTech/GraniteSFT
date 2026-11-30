@@ -12,3 +12,13 @@ chunking:
 
 retrieval:
   top_k: 5
+
+cases:
+  directory: ../Courtlistener/AnythingLLM_Police_Civil_Cases
+  manifest: ../Courtlistener/AnythingLLM_Police_Civil_Cases/manifest.jsonl
+  index: data/processed/police_civil_cases.jsonl
+
+statutes:
+  directory: ../Florida_Laws_2026/Documents/Florida Statutes
+  year: 2026
+  index: data/processed/florida_statutes_2026.jsonl

@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+import json
 
 from granitesft.policy_rag import (
     PolicyChunk,
@@ -10,9 +11,77 @@ from granitesft.policy_rag import (
     save_index,
     search_policy_chunks,
 )
+from granitesft.training.data import prepare_chat_examples, prepare_grounded_corpus
+from granitesft.training.train import validate_chat_jsonl
+from granitesft.case_rag import (
+    CaseChunk,
+    format_case_analysis,
+    search_cases,
+)
+from granitesft.authority_analyzer import (
+    collect_evidence,
+    format_authority_report,
+    route_authorities,
+)
+from granitesft.statute_rag import StatuteChunk, search_statutes
 
 
 class PolicyRagTests(unittest.TestCase):
+    def test_explicit_statute_citation_is_ranked_first(self) -> None:
+        statute = StatuteChunk(
+            year=2026,
+            chapter="901",
+            section="901.15",
+            title="901.15 Arrest",
+            file_name="901.15.md",
+            chunk_index=0,
+            text="An officer may arrest when probable cause exists.",
+        )
+        evidence = collect_evidence(
+            "What does Florida Statutes section 901.15 say?",
+            statute_results=[(statute, 1.0)],
+        )
+        self.assertEqual(evidence[0].citation, "Florida Statutes § 901.15 (2026)")
+
+    def test_statute_search_prefers_explicit_section_number(self) -> None:
+        chunks = [
+            StatuteChunk(
+                year=2026,
+                chapter="790",
+                section="790.02",
+                title="790.02 Officer arrest",
+                file_name="790.02.md",
+                chunk_index=0,
+                text="An officer may arrest with probable cause.",
+            ),
+            StatuteChunk(
+                year=2026,
+                chapter="901",
+                section="901.15",
+                title="901.15 Arrest by officer",
+                file_name="901.15.md",
+                chunk_index=0,
+                text="Probable cause arrests are described here.",
+            ),
+        ]
+        results = search_statutes("What does section 901.15 say?", chunks, top_k=2)
+        self.assertGreater(len(results), 0)
+        self.assertEqual(results[0][0].section, "901.15")
+
+    def test_authority_router_distinguishes_legal_sources(self) -> None:
+        self.assertEqual(route_authorities("What does Florida Statute 790.02 say?"), ["statutes"])
+        self.assertIn("cases", route_authorities("Did the court find qualified immunity?"))
+        self.assertIn("policies", route_authorities("What does OPD policy require for AEDs?"))
+
+    def test_authority_report_handles_no_evidence(self) -> None:
+        report = format_authority_report(
+            "Unknown question",
+            ["statutes", "cases"],
+            [],
+        )
+        self.assertIn("No directly matching evidence", report)
+        self.assertIn("Do not infer an answer", report)
+
     def test_chunk_text_overlaps_and_preserves_content(self) -> None:
         text = "alpha beta gamma delta epsilon zeta eta theta"
         chunks = chunk_text(text, max_chars=20, overlap_chars=5)
@@ -89,6 +158,171 @@ class PolicyRagTests(unittest.TestCase):
     def test_chunking_rejects_invalid_overlap(self) -> None:
         with self.assertRaises(ValueError):
             chunk_text("some text", max_chars=20, overlap_chars=20)
+
+    def test_prepare_chat_examples_creates_train_and_validation_data(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            chunks_file = root / "chunks.jsonl"
+            train_file = root / "train.jsonl"
+            validation_file = root / "validation.jsonl"
+            chunks = [
+                {
+                    "policy_number": "1101.7",
+                    "title": "Life Saving Devices",
+                    "page": 1,
+                    "text": "AED training is required.",
+                },
+                {
+                    "policy_number": "1101.7",
+                    "title": "Life Saving Devices",
+                    "page": 2,
+                    "text": "AED inspections occur at the start of each shift.",
+                },
+                {
+                    "policy_number": "1128.27",
+                    "title": "Use of Force",
+                    "page": 4,
+                    "text": "Use of force reports must be documented.",
+                },
+            ]
+            chunks_file.write_text(
+                "".join(json.dumps(chunk) + "\n" for chunk in chunks),
+                encoding="utf-8",
+            )
+
+            train_count, validation_count = prepare_chat_examples(
+                chunks_file,
+                train_file,
+                validation_file,
+                validation_fraction=0.34,
+                seed=7,
+            )
+
+            self.assertGreater(train_count, 0)
+            self.assertGreater(validation_count, 0)
+            self.assertEqual(train_count + validation_count, 6)
+            train_rows = [
+                json.loads(line)
+                for line in train_file.read_text(encoding="utf-8").splitlines()
+            ]
+            validation_rows = [
+                json.loads(line)
+                for line in validation_file.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(len(train_rows), train_count)
+            self.assertEqual(len(validation_rows), validation_count)
+            self.assertEqual(train_rows[0]["messages"][0]["role"], "system")
+            self.assertIn("Retrieved context:", train_rows[0]["messages"][1]["content"])
+            self.assertIn("Source: Policy", train_rows[0]["messages"][2]["content"])
+
+    def test_prepare_grounded_corpus_includes_sources_and_excludes_cases(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            statute_index = root / "statutes.jsonl"
+            policy_index = root / "policies.jsonl"
+            train_file = root / "train.jsonl"
+            validation_file = root / "validation.jsonl"
+            statute_index.write_text(
+                json.dumps({
+                    "year": 2026,
+                    "chapter": "1",
+                    "section": "1.01",
+                    "title": "1.01 Definitions",
+                    "file_name": "Chapter_1/0001.01.md",
+                    "chunk_index": 0,
+                    "text": "The singular includes the plural.",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            policy_index.write_text(
+                json.dumps({
+                    "source_file": "policy.pdf",
+                    "policy_number": "1101.7",
+                    "title": "Life Saving Devices",
+                    "page": 1,
+                    "chunk_index": 0,
+                    "text": "AED training is required.",
+                }) + "\n",
+                encoding="utf-8",
+            )
+
+            train_count, validation_count = prepare_grounded_corpus(
+                statute_index,
+                policy_index,
+                train_file,
+                validation_file,
+                validation_fraction=0.5,
+                seed=7,
+            )
+            rows = []
+            for path in (train_file, validation_file):
+                rows.extend(
+                    json.loads(line)
+                    for line in path.read_text(encoding="utf-8").splitlines()
+                )
+
+            self.assertGreater(train_count + validation_count, 0)
+            self.assertTrue(all("_source" not in row for row in rows))
+            self.assertTrue(
+                any("Florida Statutes §" in row["messages"][1]["content"] for row in rows)
+            )
+            self.assertTrue(
+                any("Policy 1101.7" in row["messages"][1]["content"] for row in rows)
+            )
+            statute_row = next(
+                row
+                for row in rows
+                if "Florida Statutes §" in row["messages"][1]["content"]
+            )
+            self.assertLess(
+                len(statute_row["messages"][1]["content"]),
+                1800,
+            )
+            manifest = json.loads(
+                (root / "training_manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertFalse(manifest["civil_cases_included"])
+
+    def test_case_analysis_returns_citations_and_unreviewed_status(self) -> None:
+        chunk = CaseChunk(
+            cluster_id=123,
+            title="Example v. Police Department",
+            court="Test Circuit",
+            decision_date="2025-01-01",
+            source="https://example.invalid/opinion/123/",
+            file_name="example.txt",
+            chunk_index=0,
+            text="The court described an alleged excessive-force claim.",
+            reviewed=False,
+        )
+        report = format_case_analysis(
+            "excessive force",
+            [(chunk, 1.25)],
+        )
+
+        self.assertIn("The court described an alleged excessive-force claim.", report)
+        self.assertIn("Example v. Police Department", report)
+        self.assertIn("unreviewed candidate", report)
+        self.assertIn("not legal advice", report)
+
+    def test_validate_chat_jsonl_rejects_missing_assistant_content(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            invalid_file = Path(temporary_directory) / "invalid.jsonl"
+            invalid_file.write_text(
+                json.dumps(
+                    {
+                        "messages": [
+                            {"role": "user", "content": "Question"},
+                            {"role": "assistant", "content": ""},
+                        ]
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaises(ValueError):
+                validate_chat_jsonl(invalid_file)
 
 
 if __name__ == "__main__":

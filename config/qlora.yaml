@@ -25,11 +25,12 @@ lora:
 
 training:
   output_dir: adapters/granite-qlora
+  allow_unreviewed_data: false
   per_device_train_batch_size: 1
   per_device_eval_batch_size: 1
   gradient_accumulation_steps: 16
   gradient_checkpointing: true  
-  fp16: true
+  fp16: false
   bf16: false
   num_train_epochs: 1
   learning_rate: 0.0002
