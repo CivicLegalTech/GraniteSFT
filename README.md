@@ -9,14 +9,18 @@ The repository includes local RAG indexes and scripts for OPD policies, Florida
 2026 statutes, and civil-cases opinions. It also includes a runnable QLoRA/SFT
 scaffold.
 
-The repository does not include the following files:
+Included source and generated files:
 
-- Rights-cleared or expert-reviewed training examples
-- Approved or production-ready adapter weights
-- Statute corpora
-- Civil-cases downloads
+- 150 OPD policy PDFs in `corpora/opd-policies/`
+- Rebuilt OPD policy text index at `data/processed/opd_policy_chunks.jsonl`
+- The 2026 Florida statutes corpus in `corpora/florida-statutes-2026/`
+- Civil-cases text and manifest in `corpora/courtlistener-police-civil-cases/`
+- Experimental LoRA/SFT adapter artifacts in `adapters/`
 
-External corpora and source files must be obtained and reviewed separately.
+The repository does not include a rights-cleared, expert-reviewed SFT dataset or
+an approved production-ready adapter. Civil-cases entries remain research
+candidates unless individually reviewed. OPD policies and statutes must still be
+verified against current official sources.
 
 The working policy assistant uses OPD policy documents for local retrieval. It does **not** train or fine-tune a model on those documents.
 
@@ -39,9 +43,8 @@ The project's longer-term direction is to support those experiments only when th
 
 ## What is not included
 
-- Rights-cleared, expert-reviewed SFT examples and an evaluation set.
-- A trained model checkpoint or adapter.
-- OPD policy PDFs or the extracted policy index.
+- Rights-cleared, expert-reviewed SFT examples and an evaluation set
+- Approved production-ready model weights or adapters
 
 ## Quick start: local policy retrieval
 
@@ -143,9 +146,15 @@ and require the model to answer only from that context or report insufficiency.
 
 ## Policy data, rights, and responsible use
 
-OPD policy documents are external source materials, not project code. They are **not included** in this repository, and the project's GPL license does not apply to them. Obtain documents from an appropriate source and independently verify the source terms before copying, indexing, redistributing, converting them into training examples, or using them to train a model. Public availability alone does not establish permission for every use.
+OPD policy PDFs are included under `corpora/opd-policies/` for local research,
+along with an extracted text index. The project's GPL license applies to project
+code and does not independently grant rights to OPD policy documents, the
+Florida statutes corpus, CourtListener opinions, model weights, or other
+third-party materials.
 
-The local index is derived from the documents and may contain their text. It is also excluded from version control. Do not upload policy PDFs, extracted indexes, personal information, or other materials unless you have confirmed you have the right to share them.
+Verify redistribution terms and source provenance before reuse. The included
+public corpora are research material, not expert-reviewed training examples or
+approved legal guidance.
 
 This is an experimental reference aid, not an official Orlando Police Department system, a substitute for official policy, or a substitute for professional training. Policies may change, and retrieval can miss relevant passages. Verify citations against the current authoritative source before relying on any result. Do not use this project as the sole basis for operational, legal, employment, or safety decisions.
 
@@ -175,7 +184,10 @@ that avoid leakage.
 - `scripts/prepare_training_data.py`: create train and validation JSONL splits.
 - `scripts/train.py`: dry-run or launch QLoRA training.
 - `tests/test_policy_rag.py`: focused policy-retrieval tests.
-- `data/`, `adapters/`, `evaluations/`, and `logs/`: local working locations; generated or private contents are excluded by `.gitignore`.
+- `corpora/opd-policies/`: 150 included OPD policy PDFs.
+- `corpora/florida-statutes-2026/`: included Florida 2026 statutes.
+- `corpora/courtlistener-police-civil-cases/`: included civil-cases text and manifest.
+- `data/`, `adapters/`, `evaluations/`, and `logs/`: generated indexes and experiment artifacts.
 
 ## Hardware notes
 
