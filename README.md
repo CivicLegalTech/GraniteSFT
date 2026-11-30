@@ -1,12 +1,17 @@
 # GraniteSFT
 
-GraniteSFT is an open-source experimental project for exploring Granite model customization and policy-grounded question answering. It currently provides QLoRA configuration examples and a local Orlando Police Department (OPD) policy retrieval assistant.
+GraniteSFT is an experimental local research system for OPD policy retrieval,
+Florida statute retrieval, civil-cases research, and Granite QLoRA fine-tuning
+experiments.
 
 ## Project status
-The repository includes a runnable local QLoRA/SFT scaffold and policy-RAG retrieval
-assistant. It does not include rights-cleared, expert-reviewed training examples or
-trained adapter weights. The training pipeline can convert the existing local policy
-chunks into chat examples, but those examples must be reviewed before responsible use.
+The repository includes local RAG indexes and scripts for OPD policies, Florida
+2026 statutes, and civil-cases opinions. It also includes a runnable QLoRA/SFT
+scaffold.
+
+The repository does not include rights-cleared, expert-reviewed training examples,
+approved adapter weights, OPD policy PDFs, statute corpora, or civil-cases
+downloads. External corpora must be obtained and reviewed separately.
 
 The working policy assistant uses OPD policy documents for local retrieval. It does **not** train or fine-tune a model on those documents.
 
@@ -22,6 +27,9 @@ The project's longer-term direction is to support those experiments only when th
 - Builds a local BM25 index and retrieves relevant passages.
 - Returns verbatim policy sentences with policy and page citations.
 - Runs locally; the assistant does not call a hosted language model or generate policy paraphrases.
+- Searches Florida 2026 statute text with section-level citations.
+- Searches civil-cases text with CourtListener metadata and unreviewed-candidate warnings.
+- Routes mixed questions across OPD, statute, and case authorities.
 - Includes example QLoRA and policy-retrieval configuration files.
 
 ## What is not included
@@ -64,6 +72,36 @@ python scripts/analyze_authorities.py "What does OPD policy require for AED insp
 
 The analyzer returns verbatim evidence, source metadata, retrieval scores, and
 provenance warnings. It does not present retrieved text as a legal conclusion.
+
+The analyzer searches authorities as separate source types:
+
+- **OPD policies:** local policy PDFs or an existing extracted policy index.
+- **Florida statutes:** a local 2026 Florida statutes Markdown or HTML corpus.
+- **Civil cases:** downloaded CourtListener text with manifest metadata.
+
+Use the original opinion or statute and verify jurisdiction, effective dates,
+subsequent treatment, amendments, and current law before relying on a result.
+
+## Index civil cases
+
+```powershell
+python scripts/index_cases.py
+python scripts/search_cases.py "qualified immunity excessive force" --top-k 5
+python scripts/analyze_cases.py "qualified immunity excessive force" --top-k 5
+```
+
+Civil-cases entries are marked reviewed or unreviewed based on manifest metadata.
+Unreviewed entries are research candidates, not verified controlling precedent.
+
+## Index Florida statutes
+
+```powershell
+python scripts/index_statutes.py
+python scripts/search_statutes.py "Florida Statutes section 901.15" --top-k 5
+```
+
+The statute index is a local 2026 corpus snapshot. It does not by itself confirm
+post-publication amendments or whether a provision is currently effective.
 
 ## Quick start: local QLoRA training
 
