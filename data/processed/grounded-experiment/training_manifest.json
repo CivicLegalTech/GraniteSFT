@@ -1,0 +1,20 @@
+{
+  "created_at": "2026-12-01T21:45:09.486828+00:00",
+  "source_indexes": [
+    "data/processed/florida_statutes_2026.jsonl",
+    "data/processed/opd_policy_chunks.jsonl"
+  ],
+  "train_file": "data/processed/grounded-experiment/train.jsonl",
+  "validation_file": "data/processed/grounded-experiment/validation.jsonl",
+  "train_examples": 2668,
+  "validation_examples": 554,
+  "validation_fraction": 0.2,
+  "seed": 42,
+  "statute_limit": 1000,
+  "split_strategy": "policy_document_and_statute_section",
+  "civil_cases_included": false,
+  "rights_status": "unreviewed",
+  "expert_review_status": "not_reviewed",
+  "policy_accuracy_status": "not_verified",
+  "automatic_examples": true
+}
