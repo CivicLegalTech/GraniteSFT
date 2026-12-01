@@ -16,13 +16,115 @@ Included source and generated files:
 - The 2026 Florida statutes corpus in `corpora/florida-statutes-2026/`
 - Civil-cases text and manifest in `corpora/courtlistener-police-civil-cases/`
 - Experimental LoRA/SFT adapter artifacts in `adapters/`
+Why This Project Uses SFT / QLoRA
 
-The repository does not include a rights-cleared, expert-reviewed SFT dataset or
-an approved production-ready adapter. Civil-cases entries remain research
-candidates unless individually reviewed. OPD policies and statutes must still be
-verified against current official sources.
+Purpose
 
-The working policy assistant uses OPD policy documents for local retrieval. It does **not** train or fine-tune a model on those documents.
+This project uses Supervised Fine-Tuning (SFT) with QLoRA to specialize a Granite language model for structured police-policy analysis, legal reasoning support, and evidence evaluation.
+
+The objective is not simply to teach the model to memorize police department policies. Instead, the objective is to teach the model how to process information, follow analytical procedures, evaluate evidence, and produce consistent, source-grounded responses.
+
+Why Fine-Tune the Model?
+
+A general-purpose language model may answer questions about law enforcement, but it may not consistently follow the analytical structure required for reliable policy analysis.
+
+SFT teaches the model to follow a defined response methodology.
+
+The fine-tuning process is intended to improve the model's ability to:
+
+- Analyze police conduct against applicable policy requirements.
+- Distinguish allegations, observations, evidence, and established facts.
+- Identify potentially relevant policy provisions.
+- Separate policy violations from potential legal violations.
+- Recognize missing, conflicting, or insufficient evidence.
+- Explain its reasoning in a structured and understandable format.
+- Avoid inventing facts, legal authorities, or policy provisions.
+- Identify when additional evidence or legal research is necessary.
+- Produce consistent analytical reports.
+
+Why QLoRA?
+
+QLoRA allows the project to fine-tune a pretrained model using quantization and parameter-efficient adapters.
+
+Benefits include:
+
+- Lower GPU memory requirements.
+- Reduced training costs.
+- Ability to specialize an existing Granite model.
+- Smaller adapter files.
+- Ability to preserve the original base model.
+- Practical experimentation on limited hardware.
+
+SFT and RAG: Different Responsibilities
+
+This project deliberately separates model behavior from source-document retrieval.
+
+SFT / QLoRA
+
+Teaches the model how to perform structured analysis and how to respond.
+
+RAG (Retrieval-Augmented Generation)
+
+Retrieves the actual source material needed to answer a question, including:
+
+- Orlando Police Department policies.
+- Florida statutes.
+- Applicable federal and state law.
+- Relevant court decisions.
+- Other verified documentary evidence.
+
+The retrieved material is supplied to the model at inference time.
+
+The model does not need to memorize every policy or statute through fine-tuning.
+
+Why Policies Are Also in RAG
+
+Police department policies are maintained as source documents in the retrieval system so that the assistant can retrieve exact provisions when needed.
+
+Keeping policies in RAG provides:
+
+- Access to the original policy language.
+- Source-document traceability.
+- Policy section and page references.
+- Easier updates when policies change.
+- Reduced dependence on information stored in model parameters.
+
+The same policy documents may inform the SFT training examples, but their presence in the training dataset does not replace source retrieval.
+
+Intended Analytical Workflow
+
+1. Receive a question, incident description, or body-camera transcript.
+2. Identify the relevant factual issues.
+3. Retrieve applicable OPD policies and legal authorities through RAG.
+4. Compare documented conduct against retrieved requirements.
+5. Distinguish established facts from allegations and inferences.
+6. Identify potential violations and supporting evidence.
+7. Identify missing evidence and alternative explanations.
+8. Generate a structured analysis with source references.
+9. Flag uncertainty rather than manufacture conclusions.
+
+Evidence-Based Analysis
+
+The system is designed to assist with reviewing police conduct and identifying potential policy or legal issues.
+
+It must not automatically conclude that an officer violated a policy or law simply because an allegation exists.
+
+Conclusions should be supported by verifiable evidence and applicable source material.
+
+The assistant is an analytical tool, not a substitute for legal counsel or judicial findings.
+
+Overall Architecture
+
+Granite Base Model + SFT/QLoRA + RAG + Evidence Analysis
+
+- Granite provides the underlying language-model capabilities.
+- SFT/QLoRA specializes response behavior.
+- RAG supplies authoritative source documents.
+- Evidence analysis connects documented events with applicable requirements.
+
+The central design principle:
+
+Fine-tuning teaches the model how to analyze. RAG supplies what the model needs to analyze. Evidence verification determines what the available information actually supports.
 
 ## Why OPD policy documents?
 
