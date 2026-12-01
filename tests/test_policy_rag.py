@@ -12,7 +12,13 @@ from granitesft.policy_rag import (
     search_policy_chunks,
 )
 from granitesft.training.data import prepare_chat_examples, prepare_grounded_corpus
-from granitesft.training.train import validate_chat_jsonl
+from granitesft.training.train import (
+    add_assistant_generation_markers,
+    validate_assistant_supervision,
+    validate_chat_jsonl,
+    validate_output_directory,
+    validate_training_approval,
+)
 from granitesft.case_rag import (
     CaseChunk,
     format_case_analysis,
@@ -27,6 +33,79 @@ from granitesft.statute_rag import StatuteChunk, search_statutes
 
 
 class PolicyRagTests(unittest.TestCase):
+    def test_assistant_generation_markers_are_added_once(self) -> None:
+        template = (
+            "    {%- elif message.role == 'assistant' %}\n"
+            "        {{- '<|start_of_role|>' + message.role + "
+            "'<|end_of_role|>' + content.val }}\n"
+            r"        {{- '<|end_of_text|>\n' }}" "\n"
+            "    {%- elif message.role == 'tool' %}"
+        )
+
+        marked = add_assistant_generation_markers(template)
+
+        self.assertIn("{% generation %}{{- content.val }}", marked)
+        self.assertIn("{% endgeneration %}", marked)
+        self.assertEqual(add_assistant_generation_markers(marked), marked)
+        with self.assertRaises(ValueError):
+            add_assistant_generation_markers("unsupported template")
+
+    def test_assistant_supervision_rejects_empty_targets(self) -> None:
+        with self.assertRaisesRegex(ValueError, "no assistant tokens"):
+            validate_assistant_supervision(
+                [{"labels": [-100, -100]}],
+                "Validation",
+            )
+        self.assertEqual(
+            validate_assistant_supervision(
+                [{"labels": [-100, 5, 6]}],
+                "Validation",
+            ),
+            2,
+        )
+
+    def test_training_requires_rights_and_quality_approval(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            train_file = root / "train.jsonl"
+            train_file.write_text("{}\n", encoding="utf-8")
+            manifest_path = root / "training_manifest.json"
+            manifest_path.write_text(
+                json.dumps(
+                    {
+                        "rights_status": "rights_cleared",
+                        "expert_review_status": "not_reviewed",
+                        "policy_accuracy_status": "verified",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(RuntimeError, "expert_review_status=reviewed"):
+                validate_training_approval({"training": {}}, train_file)
+
+            manifest_path.write_text(
+                json.dumps(
+                    {
+                        "rights_status": "rights_cleared",
+                        "expert_review_status": "reviewed",
+                        "policy_accuracy_status": "verified",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            validate_training_approval({"training": {}}, train_file)
+
+    def test_training_refuses_to_overwrite_nonempty_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_dir = Path(temporary_directory) / "adapter"
+            output_dir.mkdir()
+            (output_dir / "adapter_config.json").write_text("{}", encoding="utf-8")
+
+            with self.assertRaisesRegex(FileExistsError, "preserve existing artifacts"):
+                validate_output_directory(output_dir, dry_run=False)
+            validate_output_directory(output_dir, dry_run=True)
+
     def test_explicit_statute_citation_is_ranked_first(self) -> None:
         statute = StatuteChunk(
             year=2026,
@@ -282,6 +361,71 @@ class PolicyRagTests(unittest.TestCase):
                 (root / "training_manifest.json").read_text(encoding="utf-8")
             )
             self.assertFalse(manifest["civil_cases_included"])
+
+    def test_prepare_grounded_corpus_splits_policy_documents_as_groups(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            statute_index = root / "statutes.jsonl"
+            policy_index = root / "policies.jsonl"
+            train_file = root / "train.jsonl"
+            validation_file = root / "validation.jsonl"
+            statute_index.write_text(
+                "".join(
+                    json.dumps(
+                        {
+                            "year": 2026,
+                            "chapter": "1",
+                            "section": section,
+                            "title": f"{section} Test",
+                            "file_name": f"{section}.md",
+                            "chunk_index": 0,
+                            "text": f"Text for section {section}.",
+                        }
+                    )
+                    + "\n"
+                    for section in ("1.01", "1.02")
+                ),
+                encoding="utf-8",
+            )
+            policy_index.write_text(
+                "".join(
+                    json.dumps(
+                        {
+                            "source_file": f"{policy}.pdf",
+                            "policy_number": policy,
+                            "title": "Test Policy",
+                            "page": page,
+                            "chunk_index": 0,
+                            "text": f"Policy {policy} text on page {page}.",
+                        }
+                    )
+                    + "\n"
+                    for policy in ("1101.7", "1128.27")
+                    for page in (1, 2)
+                ),
+                encoding="utf-8",
+            )
+
+            prepare_grounded_corpus(
+                statute_index,
+                policy_index,
+                train_file,
+                validation_file,
+                validation_fraction=0.5,
+                seed=7,
+            )
+            policy_ids_by_split = []
+            for path in (train_file, validation_file):
+                policy_ids = set()
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    user = json.loads(line)["messages"][1]["content"]
+                    if "Source: Policy " in user:
+                        policy_ids.add(
+                            user.split("Source: Policy ", 1)[1].split(",", 1)[0]
+                        )
+                policy_ids_by_split.append(policy_ids)
+
+            self.assertTrue(policy_ids_by_split[0].isdisjoint(policy_ids_by_split[1]))
 
     def test_case_analysis_returns_citations_and_unreviewed_status(self) -> None:
         chunk = CaseChunk(
