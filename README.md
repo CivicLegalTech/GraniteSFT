@@ -1,304 +1,629 @@
-# GraniteSFT
+CivicLegalTech — GraniteSFT
 
-GraniteSFT is an experimental local research system for OPD policy retrieval,
-Florida statute retrieval, civil-cases research, and Granite QLoRA fine-tuning
-experiments.
+An Experimental AI Framework for Police Policy Analysis, Legal Research, and Evidence-Based Review
 
-## Project status
-The repository includes local RAG indexes and scripts for OPD policies, Florida
-2026 statutes, and civil-cases opinions. It also includes a runnable QLoRA/SFT
-scaffold.
+CivicLegalTech is an open-source research and development project exploring how locally operated language models can assist with police-policy research, statutory analysis, civil-rights case research, and structured evidence evaluation.
 
-Included source and generated files:
+The project combines:
 
-- 150 OPD policy PDFs in `corpora/opd-policies/`
-- Rebuilt OPD policy text index at `data/processed/opd_policy_chunks.jsonl`
-- The 2026 Florida statutes corpus in `corpora/florida-statutes-2026/`
-- Civil-cases text and manifest in `corpora/courtlistener-police-civil-cases/`
-- Experimental LoRA/SFT adapter artifacts in `adapters/`
-Why This Project Uses SFT / QLoRA
+- Granite LLMs — the underlying language model.
+- Supervised Fine-Tuning (SFT) — specialization of model behavior and analytical response patterns.
+- QLoRA — memory-efficient parameter-efficient fine-tuning.
+- Retrieval-Augmented Generation (RAG) — retrieval of original policies, statutes, and legal authorities.
+- Evidence Analysis — structured comparison of documented events against applicable policies and legal requirements.
 
-Purpose
+The long-term objective is to develop a locally deployable research assistant capable of examining documented events, identifying potentially applicable authorities, organizing evidence, identifying factual gaps, and producing traceable analytical reports.
 
-This project uses Supervised Fine-Tuning (SFT) with QLoRA to specialize a Granite language model for structured police-policy analysis, legal reasoning support, and evidence evaluation.
+«Core principle: The model should not invent the law, invent evidence, or assume misconduct. It should retrieve source material, evaluate documented facts, explain uncertainty, and identify what additional verification is necessary.»
 
-The objective is not simply to teach the model to memorize police department policies. Instead, the objective is to teach the model how to process information, follow analytical procedures, evaluate evidence, and produce consistent, source-grounded responses.
+---
 
-Why Fine-Tune the Model?
+1. Project Overview
 
-A general-purpose language model may answer questions about law enforcement, but it may not consistently follow the analytical structure required for reliable policy analysis.
+Legal and police-policy research requires more than a general-purpose chatbot.
 
-SFT teaches the model to follow a defined response methodology.
+A useful research system must be able to:
 
-The fine-tuning process is intended to improve the model's ability to:
+1. Locate the applicable policy.
+2. Identify relevant statutory provisions.
+3. Find potentially relevant court decisions.
+4. Distinguish allegations from established facts.
+5. Compare documented conduct against applicable requirements.
+6. Identify conflicting or missing evidence.
+7. Provide traceable source references.
+8. Explain the limitations of its conclusions.
 
-- Analyze police conduct against applicable policy requirements.
-- Distinguish allegations, observations, evidence, and established facts.
-- Identify potentially relevant policy provisions.
-- Separate policy violations from potential legal violations.
-- Recognize missing, conflicting, or insufficient evidence.
-- Explain its reasoning in a structured and understandable format.
-- Avoid inventing facts, legal authorities, or policy provisions.
-- Identify when additional evidence or legal research is necessary.
-- Produce consistent analytical reports.
+GraniteSFT explores a modular architecture that separates these responsibilities rather than relying on one language model to memorize an entire legal knowledge base.
+
+2. System Architecture
+
+The project uses four primary layers.
+
+Component| Responsibility
+Granite LLM| Language understanding and generation
+SFT / QLoRA| Structured analytical behavior
+RAG| Retrieval of source documents
+Evidence Analysis| Comparison of facts and applicable authorities
+
+Architecture
+
+              USER INPUT
+                  |
+                  v
+        Incident / Evidence Material
+                  |
+                  v
+          GRANITE LANGUAGE MODEL
+                  |
+          SFT / QLoRA SPECIALIZATION
+                  |
+                  v
+          RETRIEVAL SYSTEM (RAG)
+                  |
+        +---------+----------+
+        |         |          |
+        v         v          v
+      OPD      FLORIDA     CIVIL RIGHTS
+    POLICIES   STATUTES    CASE RESEARCH
+        |         |          |
+        +---------+----------+
+                  |
+                  v
+          SOURCE VERIFICATION
+                  |
+                  v
+          EVIDENCE COMPARISON
+                  |
+                  v
+        STRUCTURED ANALYTICAL REPORT
+                  |
+                  v
+       FACTS / ALLEGATIONS / GAPS /
+       POTENTIAL ISSUES / CITATIONS
+
+The model is not expected to memorize every source document. The retrieval system supplies relevant source material when a question is asked.
+
+---
+
+3. Why SFT and QLoRA?
+
+Supervised Fine-Tuning (SFT) specializes an existing language model through examples of desired inputs and outputs.
+
+In this project, SFT is intended to teach a Granite model how to approach structured policy and legal research.
+
+The objective is to improve consistency in how the model:
+
+- Organizes incident information.
+- Follows analytical instructions.
+- Distinguishes facts from allegations.
+- Identifies potentially applicable policy requirements.
+- Recognizes when evidence is insufficient.
+- Explains uncertainty.
+- Requests additional information when necessary.
+- Produces structured analytical responses.
+- Avoids unsupported conclusions.
 
 Why QLoRA?
 
-QLoRA allows the project to fine-tune a pretrained model using quantization and parameter-efficient adapters.
+QLoRA makes fine-tuning more practical on hardware with limited GPU memory.
+
+The technique uses quantization and low-rank adapters to reduce the resources needed to specialize a pretrained model.
 
 Benefits include:
 
-- Lower GPU memory requirements.
-- Reduced training costs.
-- Ability to specialize an existing Granite model.
-- Smaller adapter files.
-- Ability to preserve the original base model.
-- Practical experimentation on limited hardware.
+- Reduced GPU memory requirements.
+- Smaller training artifacts.
+- Lower experimentation costs.
+- Preservation of the original base model.
+- More practical local experimentation.
 
-SFT and RAG: Different Responsibilities
+The repository includes a QLoRA training implementation and example configuration.
 
-This project deliberately separates model behavior from source-document retrieval.
+Important: Fine-tuning does not independently establish legal accuracy. Training quality depends on the quality, accuracy, provenance, and review of the training examples.
 
-SFT / QLoRA
+---
 
-Teaches the model how to perform structured analysis and how to respond.
+4. Why the Same Policies Are Used in SFT and RAG
 
-RAG (Retrieval-Augmented Generation)
+This is an intentional architectural decision.
 
-Retrieves the actual source material needed to answer a question, including:
+The same Orlando Police Department policy documents can serve two different purposes.
 
-- Orlando Police Department policies.
-- Florida statutes.
-- Applicable federal and state law.
-- Relevant court decisions.
-- Other verified documentary evidence.
+SFT: Teaching the model how to respond
 
-The retrieved material is supplied to the model at inference time.
+Policy-derived training examples can teach the model how to:
 
-The model does not need to memorize every policy or statute through fine-tuning.
+- Interpret policy excerpts.
+- Follow structured analytical instructions.
+- Identify relevant procedural requirements.
+- Explain what information is missing.
+- Ground answers in supplied context.
 
-Why Policies Are Also in RAG
+RAG: Giving the model access to the actual policy
 
-Police department policies are maintained as source documents in the retrieval system so that the assistant can retrieve exact provisions when needed.
+The retrieval system stores and searches the original policy material.
 
-Keeping policies in RAG provides:
+This allows the assistant to retrieve:
 
-- Access to the original policy language.
-- Source-document traceability.
-- Policy section and page references.
-- Easier updates when policies change.
-- Reduced dependence on information stored in model parameters.
+- Exact policy language.
+- Relevant policy sections.
+- Page references.
+- Supporting passages.
+- Source information.
 
-The same policy documents may inform the SFT training examples, but their presence in the training dataset does not replace source retrieval.
+Why both matter
 
-Intended Analytical Workflow
+SFT / QLoRA| RAG
+Specializes model behavior| Retrieves original information
+Teaches response structure| Supplies source documents
+Uses reviewed examples| Uses indexed documents
+Changes model parameters through training| Does not require retraining to update documents
+Does not guarantee factual accuracy| Does not guarantee complete retrieval
 
-1. Receive a question, incident description, or body-camera transcript.
-2. Identify the relevant factual issues.
-3. Retrieve applicable OPD policies and legal authorities through RAG.
-4. Compare documented conduct against retrieved requirements.
-5. Distinguish established facts from allegations and inferences.
-6. Identify potential violations and supporting evidence.
-7. Identify missing evidence and alternative explanations.
-8. Generate a structured analysis with source references.
-9. Flag uncertainty rather than manufacture conclusions.
+SFT teaches the model how to analyze. RAG supplies the material it needs to analyze.
 
-Evidence-Based Analysis
+Keeping these responsibilities separate reduces dependence on memorized information and makes source verification possible.
 
-The system is designed to assist with reviewing police conduct and identifying potential policy or legal issues.
+---
 
-It must not automatically conclude that an officer violated a policy or law simply because an allegation exists.
+5. Included Research Corpora
 
-Conclusions should be supported by verifiable evidence and applicable source material.
+The repository contains three primary source collections.
 
-The assistant is an analytical tool, not a substitute for legal counsel or judicial findings.
+Orlando Police Department Policies
 
-Overall Architecture
+"corpora/opd-policies/"
 
-Granite Base Model + SFT/QLoRA + RAG + Evidence Analysis
+Includes 150 OPD policy PDFs.
 
-- Granite provides the underlying language-model capabilities.
-- SFT/QLoRA specializes response behavior.
-- RAG supplies authoritative source documents.
-- Evidence analysis connects documented events with applicable requirements.
+Purpose:
 
-The central design principle:
+- Policy retrieval.
+- Procedural research.
+- Policy-section identification.
+- Policy comparison.
+- Source-grounded research.
 
-Fine-tuning teaches the model how to analyze. RAG supplies what the model needs to analyze. Evidence verification determines what the available information actually supports.
+The extracted policy index is:
 
-## Why OPD policy documents?
+"data/processed/opd_policy_chunks.jsonl"
 
-Police policies offer a focused, procedural domain for experimenting with policy search and, in the future, carefully reviewed domain-specific SFT examples. But policy documents are not automatically easy or suitable to train on: raw policy text is not a ready-made instruction dataset. Reliable SFT would require turning verified policy into high-quality instruction/response examples, preserving source and version information, and having qualified reviewers check the examples for accuracy and safety.
+The original documents remain the source of truth.
 
-The project's longer-term direction is to support those experiments only when the source materials' terms permit the intended use and the resulting examples have been reviewed. This repository does not claim that such a training dataset or training workflow already exists.
+Florida Statutes — 2026
 
-## What works today
+"corpora/florida-statutes-2026/"
 
-- Extracts text and page metadata from locally supplied PDFs.
-- Builds a local BM25 index and retrieves relevant passages.
-- Returns verbatim policy sentences with policy and page citations.
-- Runs locally; the assistant does not call a hosted language model or generate policy paraphrases.
-- Searches Florida 2026 statute text with section-level citations.
-- Searches civil-cases text with CourtListener metadata and unreviewed-candidate warnings.
-- Routes mixed questions across OPD, statute, and case authorities.
-- Includes example QLoRA and policy-retrieval configuration files.
+Contains a local Florida statutes corpus for statutory research.
 
-## What is not included
+Purpose:
 
-- Rights-cleared, expert-reviewed SFT examples and an evaluation set
-- Approved production-ready model weights or adapters
+- Locate potentially applicable statutory provisions.
+- Retrieve relevant statutory language.
+- Support jurisdiction-specific legal research.
+- Compare documented conduct against statutory requirements.
 
-## Quick start: local policy retrieval
+The corpus is a snapshot, not a guarantee that every provision reflects the law currently in effect.
 
-Use Python 3.10 or later. See [VENV_SETUP.md](VENV_SETUP.md) for environment setup and platform-specific CUDA notes. Install the dependencies for the implemented policy retrieval assistant:
+Civil Case Research
 
-```powershell
+"corpora/courtlistener-police-civil-cases/"
+
+Contains civil-case research material and manifest metadata.
+
+Purpose:
+
+- Identify potentially relevant cases.
+- Research police-related civil litigation.
+- Locate opinions discussing constitutional and civil-rights issues.
+- Support further examination of relevant judicial decisions.
+
+Retrieved cases must be checked for jurisdiction, precedential status, subsequent treatment, and applicability.
+
+Unreviewed cases are research candidates, not verified controlling precedent.
+
+---
+
+6. Evidence Analysis and Body-Camera Research
+
+One intended application is assisting with the examination of police incident documentation, including body-camera footage and transcripts.
+
+The system is designed to support a structured review process.
+
+Proposed analytical workflow
+
+1. Receive an incident description, transcript, or other evidence.
+2. Separate direct observations from allegations and interpretations.
+3. Identify relevant factual questions.
+4. Retrieve applicable OPD policies.
+5. Retrieve potentially applicable Florida statutes.
+6. Search relevant civil-case authorities.
+7. Compare documented conduct against retrieved requirements.
+8. Identify evidence supporting and contradicting potential conclusions.
+9. Identify missing footage, records, timestamps, or witness information.
+10. Produce a structured report with source references and limitations.
+
+Evidence categories
+
+The intended analytical framework distinguishes:
+
+- Established facts.
+- Direct observations.
+- Witness statements.
+- Allegations.
+- Inferences.
+- Conflicting accounts.
+- Missing evidence.
+- Unverified information.
+
+The system should not treat a missing recording as proof of misconduct or assume that an allegation is established simply because it appears in a complaint.
+
+Important distinction
+
+The current repository provides source retrieval and training infrastructure. It does not establish that a fully validated body-camera video analysis system has been implemented.
+
+Video processing, audio transcription, timestamp synchronization, and independent evidence verification require additional development and testing.
+
+---
+
+7. Current Implementation
+
+The repository currently includes:
+
+Feature| Status
+OPD policy PDF corpus| Included
+Policy text extraction| Implemented
+Local BM25 policy retrieval| Implemented
+Policy passage citations| Implemented
+Florida statute corpus| Included
+Florida statute retrieval| Implemented
+Civil-case corpus| Included
+Civil-case retrieval| Implemented
+Multi-authority research| Implemented
+QLoRA training implementation| Included
+Training data preparation| Included
+Training dry-run support| Included
+Production-validated legal model| Not established
+Expert-validated legal reasoning| Not established
+Complete body-camera analysis pipeline| Not established
+
+This distinction is intentional: implemented functionality is separated from experimental objectives and future development.
+
+---
+
+8. Installation
+
+Requirements
+
+- Python 3.10 or later.
+- Git.
+- VS Code (recommended).
+- NVIDIA GPU for local QLoRA training.
+- Compatible CUDA and PyTorch configuration for GPU training.
+
+See "VENV_SETUP.md" for environment setup and platform-specific instructions.
+
+Clone the repository:
+
+git clone https://github.com/CivicLegalTech/GraniteSFT.git
+
+cd GraniteSFT
+
+Create a virtual environment:
+
+python -m venv .venv
+
+Activate on Windows:
+
+.venv\Scripts\Activate.ps1
+
+Install retrieval dependencies:
+
 python -m pip install -r requirements.txt
-```
 
-The optional QLoRA/SFT package list is in `requirements-training.txt`. It is provided for future training work; this repository does not yet include a runnable trainer. Follow the platform-specific PyTorch/CUDA setup in [VENV_SETUP.md](VENV_SETUP.md) before installing that optional set.
+Training dependencies are separate:
 
-Set `OPD_POLICY_DIR` to a local folder containing policy PDFs. You can instead place the PDFs in the default `data/raw/OPD_Policies` directory.
+python -m pip install -r requirements-training.txt
 
-```powershell
+Install PyTorch and configure CUDA according to your hardware before attempting GPU training.
+
+---
+
+9. Running the Policy Assistant
+
+Set the location of the policy PDFs:
+
 $env:OPD_POLICY_DIR = "C:\path\to\OPD_Policies"
+
+Build the policy index:
+
 python scripts/policy_assistant.py index
+
+Search policies:
+
 python scripts/policy_assistant.py search "What does policy 1101.7 say about AEDs?"
+
+Ask a policy question:
+
 python scripts/policy_assistant.py ask "What does policy 1101.7 say about AEDs?"
-```
 
-`search` displays retrieved passages. `ask` selects verbatim sentences from those passages and includes citations; it does not use a model to compose a new policy answer. Scanned PDFs without extractable text require OCR before indexing.
+The current policy assistant retrieves relevant passages and selects verbatim sentences with citations. It does not use a hosted language model to generate new policy interpretations.
 
-## Unified authority research
+Scanned PDFs may require OCR before indexing.
 
-Search OPD policies, Florida 2026 statutes, and civil-cases opinions as separate
-source types:
+---
 
-```powershell
+10. Unified Legal Authority Research
+
+Search across multiple authority collections.
+
+Example:
+
 python scripts/analyze_authorities.py "probable cause arrest qualified immunity" --authorities all --top-k 5
+
+Search Florida statutes:
+
 python scripts/analyze_authorities.py "Florida Statutes section 901.15" --authorities statutes --top-k 3
+
+Search OPD policies:
+
 python scripts/analyze_authorities.py "What does OPD policy require for AED inspections?" --authorities policies --top-k 5
-```
 
-The analyzer returns verbatim evidence, source metadata, retrieval scores, and
-provenance warnings. It does not present retrieved text as a legal conclusion.
+The analyzer retrieves relevant passages, metadata, retrieval scores, and provenance warnings.
 
-The analyzer searches authorities as separate source types:
+Retrieved material is research evidence, not an automatic legal determination.
 
-- **OPD policies:** local policy PDFs or an existing extracted policy index.
-- **Florida statutes:** a local 2026 Florida statutes Markdown or HTML corpus.
-- **Civil cases:** downloaded CourtListener text with manifest metadata.
+---
 
-Use the original opinion or statute and verify jurisdiction, effective dates,
-subsequent treatment, amendments, and current law before relying on a result.
+11. Civil Case Research
 
-## Index civil cases
+Build the case index:
 
-```powershell
 python scripts/index_cases.py
+
+Search cases:
+
 python scripts/search_cases.py "qualified immunity excessive force" --top-k 5
+
+Analyze case material:
+
 python scripts/analyze_cases.py "qualified immunity excessive force" --top-k 5
-```
 
-Civil-cases entries are marked reviewed or unreviewed based on manifest metadata.
-Unreviewed entries are research candidates, not verified controlling precedent.
+Case research must be independently verified against the original judicial opinion.
 
-## Index Florida statutes
+A retrieved case should not be treated as binding precedent without checking its jurisdiction, court level, procedural history, and subsequent treatment.
 
-```powershell
+---
+
+12. Florida Statute Research
+
+Build the statute index:
+
 python scripts/index_statutes.py
+
+Search:
+
 python scripts/search_statutes.py "Florida Statutes section 901.15" --top-k 5
-```
 
-The statute index is a local 2026 corpus snapshot. It does not by itself confirm
-post-publication amendments or whether a provision is currently effective.
+The included corpus is a 2026 snapshot. Verify amendments, effective dates, and current statutory language before relying on a provision.
 
-## Quick start: local QLoRA training
+---
 
-The training workflow requires a CUDA-enabled NVIDIA GPU and rights-cleared,
-reviewed chat data. A current policy chunk file is supplied only as a technical
-example; it is not automatically approved training data.
+13. SFT / QLoRA Training
 
-```powershell
+The repository includes training-data preparation and a local QLoRA training implementation.
+
+Step 1: Prepare training data
+
 python scripts/prepare_training_data.py
-python scripts/train.py --dry-run
-python scripts/train.py
-```
 
-To prepare grounded reference-based examples from the Florida 2026 statutes and
-OPD policy text:
+For grounded examples using OPD policies and Florida statutes:
 
-```powershell
 python scripts/prepare_grounded_training_data.py
+
+Step 2: Review the dataset
+
+Prepared examples are written to:
+
+data/processed/train.jsonl
+data/processed/validation.jsonl
+
+Review:
+
+- Source provenance.
+- Accuracy of answers.
+- Policy and statute versions.
+- Rights to use source material.
+- Quality of generated examples.
+- Training and validation separation.
+
+Automatically generated examples are not automatically expert-approved.
+
+Step 3: Validate the configuration
+
 python scripts/train.py --dry-run
-```
 
-Civil-cases opinions are excluded from the supervised dataset until their
-holdings and provenance are expert-reviewed. The generated examples require
-answers to remain inside the supplied statute or policy context.
+A dry run checks the training configuration without updating model weights.
 
-The prepared chat examples are written to `data/processed/train.jsonl` and
-`data/processed/validation.jsonl`. `--dry-run` verifies the model, tokenizer,
-dataset, quantization, LoRA, and trainer configuration without updating weights.
-The adapter is saved under `adapters/granite-qlora` after a real training run.
+Step 4: Run training
 
-The data preparer performs policy-level splitting, so pages from the same policy
-do not cross between training and validation. Examples include retrieved context
-and require the model to answer only from that context or report insufficiency.
+python scripts/train.py
 
-## Policy data, rights, and responsible use
+The adapter is configured to be saved under:
 
-OPD policy PDFs are included under `corpora/opd-policies/` for local research,
-along with an extracted text index. The project's GPL license applies to project
-code and does not independently grant rights to OPD policy documents, the
-Florida statutes corpus, CourtListener opinions, model weights, or other
-third-party materials.
+adapters/granite-qlora/
 
-Verify redistribution terms and source provenance before reuse. The included
-public corpora are research material, not expert-reviewed training examples or
-approved legal guidance.
+Actual training requires a compatible model, GPU, and properly configured training environment.
 
-This is an experimental reference aid, not an official Orlando Police Department system, a substitute for official policy, or a substitute for professional training. Policies may change, and retrieval can miss relevant passages. Verify citations against the current authoritative source before relying on any result. Do not use this project as the sole basis for operational, legal, employment, or safety decisions.
+Training data format
 
-## SFT data format
+The training scaffold uses JSONL chat examples compatible with the training pipeline.
 
-The scaffold writes JSON Lines chat examples for TRL. Each line has a `messages`
-array containing system, user, and assistant turns:
+Example:
 
-```json
-{"messages":[{"role":"user","content":"Explain the procedure in the reviewed policy excerpt."},{"role":"assistant","content":"A reviewed response grounded in the cited policy."}]}
-```
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Explain the procedure using the supplied policy excerpt."
+    },
+    {
+      "role": "assistant",
+      "content": "The procedure requires the following documented steps..."
+    }
+  ]
+}
 
-Keep source provenance and policy versions with your data-management process,
-remove unnecessary personal information, and create train/validation/test splits
-that avoid leakage.
+The training examples should teach the model to answer using the supplied context and identify when that context is insufficient.
 
-## Repository layout
+Civil-case opinions are excluded from the supervised dataset until their provenance and legal interpretation have been reviewed.
 
-- `config/qlora.yaml`: example model, quantization, LoRA, and training settings.
-- `config/policy_rag.yaml`: local PDF and retrieval settings.
-- `requirements.txt`: dependencies for the implemented local policy assistant.
-- `requirements-training.txt`: optional QLoRA/SFT packages.
-- `src/granitesft/policy_rag.py`: PDF extraction, local indexing, retrieval, and extractive cited answers.
-- `src/granitesft/training/data.py`: chat training-data preparation.
-- `src/granitesft/training/train.py`: local QLoRA/SFT trainer.
-- `scripts/policy_assistant.py`: command-line interface for indexing and querying.
-- `scripts/prepare_training_data.py`: create train and validation JSONL splits.
-- `scripts/train.py`: dry-run or launch QLoRA training.
-- `tests/test_policy_rag.py`: focused policy-retrieval tests.
-- `corpora/opd-policies/`: 150 included OPD policy PDFs.
-- `corpora/florida-statutes-2026/`: included Florida 2026 statutes.
-- `corpora/courtlistener-police-civil-cases/`: included civil-cases text and manifest.
-- `data/`, `adapters/`, `evaluations/`, and `logs/`: generated indexes and experiment artifacts.
+---
 
-## Hardware notes
+14. Responsible AI and Accuracy
 
-The example QLoRA settings use 4-bit NF4 quantization, FP16, LoRA rank 8, micro-batch size 1, gradient accumulation, and gradient checkpointing. These choices can reduce memory use, but they do not guarantee compatibility or fit for a particular model, GPU, operating system, or library version. Start with a small checkpoint and short sequence length, and verify the CUDA/bitsandbytes setup before attempting training.
+CivicLegalTech is an experimental research project.
 
-## License
+Legal research requires accuracy, source verification, and an understanding of jurisdiction.
 
-Project code is licensed under the GNU General Public License, version 3 only (GPL-3.0-only); see [LICENSE](LICENSE). This code license does not grant rights to OPD policy documents, model weights, datasets, or other third-party materials.
+The system must not:
 
-## Contributions
+- Invent statutory provisions.
+- Fabricate judicial opinions.
+- Invent policy language.
+- Treat allegations as established facts.
+- Present unverified cases as controlling law.
+- Treat retrieval scores as proof of legal relevance.
+- Generate unsupported accusations.
+- Present experimental model output as a judicial finding.
 
-Contributions to code, tests, and documentation are welcome. Do not submit policy documents, extracted policy indexes, datasets, personal information, model weights, or adapters unless their distribution rights have been confirmed.
+All important conclusions must be checked against original authoritative sources.
+
+The system is intended to assist research and evidence organization, not replace attorneys, courts, official records, or qualified professional judgment.
+
+---
+
+15. Repository Structure
+
+GraniteSFT/
+│
+├── adapters/
+│   └── granite-qlora/
+│
+├── config/
+│   ├── qlora.yaml
+│   └── policy_rag.yaml
+│
+├── corpora/
+│   ├── opd-policies/
+│   ├── florida-statutes-2026/
+│   └── courtlistener-police-civil-cases/
+│
+├── data/
+│   └── processed/
+│
+├── scripts/
+│   ├── policy_assistant.py
+│   ├── analyze_authorities.py
+│   ├── index_cases.py
+│   ├── search_cases.py
+│   ├── analyze_cases.py
+│   ├── index_statutes.py
+│   ├── search_statutes.py
+│   ├── prepare_training_data.py
+│   ├── prepare_grounded_training_data.py
+│   └── train.py
+│
+├── src/
+│   └── granitesft/
+│       ├── policy_rag.py
+│       └── training/
+│           ├── data.py
+│           └── train.py
+│
+├── tests/
+├── requirements.txt
+├── requirements-training.txt
+├── VENV_SETUP.md
+├── LICENSE
+└── README.md
+
+---
+
+16. Development Roadmap
+
+The following are development objectives, not claims of completed functionality.
+
+- [x] Establish local OPD policy corpus.
+- [x] Implement local policy retrieval.
+- [x] Include Florida statute research corpus.
+- [x] Include civil-case research corpus.
+- [x] Implement multi-authority retrieval.
+- [x] Establish Granite QLoRA training scaffold.
+- [x] Implement training-data preparation.
+- [ ] Develop expert-reviewed SFT datasets.
+- [ ] Establish reproducible model evaluation benchmarks.
+- [ ] Evaluate fine-tuned models against the original base model.
+- [ ] Improve legal source verification.
+- [ ] Develop structured evidence-analysis workflows.
+- [ ] Integrate body-camera transcripts and synchronized evidence.
+- [ ] Evaluate factual accuracy and hallucination rates.
+- [ ] Develop a locally deployable integrated research assistant.
+
+---
+
+17. Licensing and Data Rights
+
+Project code is licensed under GNU General Public License v3.0 only (GPL-3.0-only).
+
+See "LICENSE".
+
+The project license does not automatically grant redistribution rights to:
+
+- Orlando Police Department policy documents.
+- Florida statute corpus files.
+- CourtListener-derived materials.
+- Third-party model weights.
+- Training datasets.
+- Experimental adapters.
+
+Users are responsible for verifying source licenses, redistribution permissions, and applicable terms before reusing or distributing materials.
+
+Do not upload private, confidential, sealed, or otherwise restricted evidence.
+
+---
+
+18. Contributing
+
+Contributions are welcome in:
+
+- Python development.
+- Retrieval improvements.
+- Training infrastructure.
+- Dataset quality control.
+- Testing and evaluation.
+- Documentation.
+- Source provenance and citation systems.
+- Evidence-analysis methodology.
+
+Contributions involving third-party source documents or model artifacts must include appropriate rights and provenance information.
+
+---
+
+19. Project Mission
+
+CivicLegalTech explores how open-source AI, local language models, retrieval systems, and structured evidence analysis can make complex policy and legal research more accessible and reproducible.
+
+The project is built around a simple idea:
+
+AI should help people find the evidence, locate the governing authorities, understand what the evidence supports, and recognize what remains unknown.
+
+The objective is not to replace legal judgment with AI.
+
+It is to develop transparent research tools that make it easier to examine information, verify sources, identify inconsistencies, and understand the basis for analytical conclusions.
+
+---
+
+CivicLegalTech
+Open-source research and development
+Repository: https://github.com/CivicLegalTech/GraniteSFT
