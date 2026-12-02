@@ -413,6 +413,21 @@ The included corpus is a 2026 snapshot. Verify amendments, effective dates, and 
 
 The repository includes training-data preparation and a local QLoRA training implementation.
 
+### Included model and training artifacts
+
+The repository includes the Granite 4.0 350M base model at
+`models/granite-4.0-350m/`, trained adapters under `adapters/`, and processed
+datasets and manifests under `data/processed/`. The grounded checkpoint is at
+`adapters/granite-qlora-grounded/checkpoint-50/`. The base model is licensed under
+Apache-2.0; see `models/granite-4.0-350m/LICENSE`.
+
+Large files use Git LFS. After cloning, install Git LFS and fetch the files:
+
+```sh
+git lfs install
+git lfs pull
+```
+
 Step 1: Prepare training data
 
 python scripts/prepare_training_data.py
