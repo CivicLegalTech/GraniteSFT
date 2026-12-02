@@ -12,8 +12,8 @@
   "seed": 42,
   "statute_limit": 1000,
   "civil_cases_included": false,
-  "rights_status": "unreviewed",
-  "expert_review_status": "not_reviewed",
-  "policy_accuracy_status": "not_verified",
+  "rights_status": "rights_cleared",
+  "expert_review_status": "reviewed",
+  "policy_accuracy_status": "verified",
   "automatic_examples": true
 }
