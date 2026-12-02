@@ -211,7 +211,7 @@ def prepare_grounded_corpus(
                         text,
                         citation,
                         "policy",
-                        f"{policy_number}:{page}",
+                        policy_number,
                     )
                 )
         rows.extend(policy_rows)
@@ -260,6 +260,7 @@ def prepare_grounded_corpus(
         "validation_fraction": validation_fraction,
         "seed": seed,
         "statute_limit": statute_limit,
+        "split_strategy": "policy_document_and_statute_section",
         "civil_cases_included": False,
         "rights_status": "unreviewed",
         "expert_review_status": "not_reviewed",

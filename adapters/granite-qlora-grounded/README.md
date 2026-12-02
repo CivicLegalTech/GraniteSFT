@@ -2,13 +2,13 @@
 library_name: peft
 model_name: granite-qlora-grounded
 tags:
-- base_model:adapter:C:\Users\mrtra\OneDrive\Desktop\GraniteSFT\models\granite-4.0-350m
+- base_model:adapter:ibm-granite/granite-4.0-350M
 - lora
 - sft
 - transformers
 - trl
 licence: license
-base_model: C:\Users\mrtra\OneDrive\Desktop\GraniteSFT\models\granite-4.0-350m
+base_model: ibm-granite/granite-4.0-350M
 pipeline_tag: text-generation
 ---
 
@@ -41,7 +41,7 @@ This model was trained with SFT.
 - PEFT 0.21.3
 - TRL: 1.18.1
 - Transformers: 5.23.0
-- Pytorch: 2.11.0+cu130
+- Pytorch: 2.14.1+cu126
 - Datasets: 5.2.0
 - Tokenizers: 0.23.3
 

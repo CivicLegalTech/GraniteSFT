@@ -445,6 +445,23 @@ python scripts/train.py --dry-run
 
 A dry run checks the training configuration without updating model weights.
 
+For a separate grounded experiment, prepare data and validate the isolated recipe:
+
+```powershell
+python scripts/prepare_grounded_training_data.py `
+  --train data/processed/grounded-experiment/train.jsonl `
+  --validation data/processed/grounded-experiment/validation.jsonl
+python scripts/train.py --config config/qlora-grounded-experiment.yaml --dry-run
+```
+
+The trainer scores assistant responses only and rejects examples whose assistant
+answers are truncated from the configured sequence length. The grounded split keeps
+policy documents together to prevent pages from the same policy crossing splits.
+Generated data is unreviewed by default; actual training remains blocked until
+rights, expert review, and policy accuracy are approved in its manifest. This
+experiment uses a separate adapter output directory and will not overwrite an
+existing adapter.
+
 Step 4: Run training
 
 python scripts/train.py
@@ -454,6 +471,7 @@ The adapter is configured to be saved under:
 adapters/granite-qlora/
 
 Actual training requires a compatible model, GPU, and properly configured training environment.
+The trainer also refuses to use unapproved data or a non-empty output directory.
 
 Training data format
 

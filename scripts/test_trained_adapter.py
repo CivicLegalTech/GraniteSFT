@@ -9,13 +9,11 @@ import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-PROJECT_SRC = PROJECT_ROOT / "src"
 import sys
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_SRC = PROJECT_ROOT / "src"
 sys.path.insert(0, str(PROJECT_SRC))
 from granitesft.policy_rag import load_index, search_policy_chunks  # noqa: E402
-
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
@@ -28,7 +26,7 @@ def main() -> None:
     parser.add_argument(
         "--adapter",
         type=Path,
-        default=PROJECT_ROOT / "adapters" / "granite-qlora",
+        default=PROJECT_ROOT / "adapters" / "granite-qlora-grounded",
     )
     parser.add_argument("questions", nargs="*", type=str)
     args = parser.parse_args()

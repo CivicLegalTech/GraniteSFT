@@ -78,20 +78,104 @@ def validate_chat_jsonl(path: Path) -> int:
     return count
 
 
+def add_assistant_generation_markers(chat_template: str) -> str:
+    if "{% generation %}" in chat_template and "{% endgeneration %}" in chat_template:
+        return chat_template
+    if "{% generation %}" in chat_template or "{% endgeneration %}" in chat_template:
+        raise ValueError("Chat template contains an incomplete assistant generation block")
+
+    assistant_start = (
+        "    {%- elif message.role == 'assistant' %}\n"
+        "        {{- '<|start_of_role|>' + message.role + '<|end_of_role|>' + content.val }}\n"
+    )
+    assistant_start_replacement = (
+        "    {%- elif message.role == 'assistant' %}\n"
+        "        {{- '<|start_of_role|>' + message.role + '<|end_of_role|>' }}\n"
+        "        {% generation %}{{- content.val }}\n"
+    )
+    assistant_end = (
+        r"        {{- '<|end_of_text|>\n' }}" "\n"
+        "    {%- elif message.role == 'tool' %}"
+    )
+    assistant_end_replacement = (
+        r"        {{- '<|end_of_text|>\n' }}{% endgeneration %}" "\n"
+        "    {%- elif message.role == 'tool' %}"
+    )
+    if chat_template.count(assistant_start) != 1 or chat_template.count(assistant_end) != 1:
+        raise ValueError(
+            "The tokenizer chat template is not the supported Granite template; "
+            "assistant-only loss markers cannot be added safely."
+        )
+
+    return chat_template.replace(
+        assistant_start, assistant_start_replacement, 1
+    ).replace(assistant_end, assistant_end_replacement, 1)
+
+
+def validate_assistant_supervision(
+    dataset: Any,
+    dataset_name: str,
+) -> int:
+    supervised_tokens = 0
+    empty_examples = 0
+    example_count = 0
+    for row in dataset:
+        if not isinstance(row, dict) or "labels" not in row:
+            raise RuntimeError(
+                f"The {dataset_name} dataset has no token labels after SFT preparation."
+            )
+        example_count += 1
+        token_count = sum(label != -100 for label in row["labels"])
+        supervised_tokens += token_count
+        empty_examples += token_count == 0
+
+    if example_count == 0:
+        raise RuntimeError(f"The {dataset_name} dataset contains no examples.")
+    if empty_examples:
+        raise ValueError(
+            f"{dataset_name} has {empty_examples} examples with no assistant tokens "
+            f"inside max_seq_length. Shorten the prompt/context or increase "
+            f"data.max_seq_length before training."
+        )
+    return supervised_tokens
+
+
 def validate_training_approval(config: dict[str, Any], train_file: Path) -> None:
     manifest_path = train_file.parent / "training_manifest.json"
     manifest: dict[str, Any] = {}
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
-    if manifest.get("rights_status") == "unreviewed":
-        if not bool(config.get("training", {}).get("allow_unreviewed_data", False)):
-            raise RuntimeError(
-                "Training blocked: this dataset is unreviewed. "
-                "Set rights_status to rights_cleared and expert_review_status to "
-                "reviewed in data/processed/training_manifest.json, or explicitly "
-                "enable allow_unreviewed_data for a non-production experiment."
-            )
+    required_status = {
+        "rights_status": "rights_cleared",
+        "expert_review_status": "reviewed",
+        "policy_accuracy_status": "verified",
+    }
+    missing_approvals = [
+        f"{field}={expected}"
+        for field, expected in required_status.items()
+        if manifest.get(field) != expected
+    ]
+    if missing_approvals and not bool(
+        config.get("training", {}).get("allow_unreviewed_data", False)
+    ):
+        raise RuntimeError(
+            "Training blocked: dataset approval is incomplete "
+            f"({', '.join(missing_approvals)}). "
+            "Only set allow_unreviewed_data for a non-production experiment."
+        )
+
+
+def validate_output_directory(output_dir: Path, dry_run: bool) -> None:
+    if dry_run:
+        return
+    if output_dir.exists() and (
+        not output_dir.is_dir() or any(output_dir.iterdir())
+    ):
+        raise FileExistsError(
+            f"Training output directory is not empty: {output_dir}. "
+            "Choose a new output_dir to preserve existing artifacts."
+        )
 
 
 def run_training(config_path: Path, dry_run: bool = False) -> None:
@@ -106,6 +190,8 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
     quant_config = config["quantization"]
     lora_config = config["lora"]
     training_config = config["training"]
+    output_dir = project_path(str(training_config["output_dir"]))
+    validate_output_directory(output_dir, dry_run)
 
     model_path = project_path(str(model_config["name_or_path"]))
     if not model_path.is_dir():
@@ -125,7 +211,8 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
 
     train_count = validate_chat_jsonl(train_file)
     validation_count = validate_chat_jsonl(validation_file)
-    validate_training_approval(config, train_file)
+    if not dry_run:
+        validate_training_approval(config, train_file)
 
     tokenizer = AutoTokenizer.from_pretrained(
         str(model_path),
@@ -134,6 +221,11 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
     )
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
+    assistant_only_loss = bool(training_config.get("assistant_only_loss", True))
+    if assistant_only_loss:
+        if not isinstance(tokenizer.chat_template, str):
+            raise ValueError("Assistant-only loss requires a single string chat template.")
+        tokenizer.chat_template = add_assistant_generation_markers(tokenizer.chat_template)
 
     quantization = BitsAndBytesConfig(
         load_in_4bit=bool(quant_config.get("load_in_4bit", True)),
@@ -160,7 +252,7 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
     )
 
     args = SFTConfig(
-        output_dir=str(project_path(str(training_config["output_dir"]))),
+        output_dir=str(output_dir),
         per_device_train_batch_size=int(
             training_config["per_device_train_batch_size"]
         ),
@@ -176,7 +268,7 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
         num_train_epochs=float(training_config["num_train_epochs"]),
         max_steps=int(training_config.get("max_steps", -1)),
         learning_rate=float(training_config["learning_rate"]),
-        warmup_steps=10,
+        warmup_steps=int(training_config.get("warmup_steps", 10)),
         max_grad_norm=0.3,
         logging_steps=int(training_config["logging_steps"]),
         save_steps=int(training_config["save_steps"]),
@@ -185,6 +277,7 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
         optim=str(training_config["optim"]),
         max_length=int(data_config["max_seq_length"]),
         packing=False,
+        assistant_only_loss=assistant_only_loss,
         pad_token=tokenizer.pad_token,
         report_to="none",
         save_total_limit=2,
@@ -203,6 +296,29 @@ def run_training(config_path: Path, dry_run: bool = False) -> None:
         peft_config=peft_config,
         quantization_config=quantization,
     )
+
+    if assistant_only_loss:
+        for split_name, prepared_dataset, source_count in (
+            ("Training", trainer.train_dataset, train_count),
+            ("Validation", trainer.eval_dataset, validation_count),
+        ):
+            if len(prepared_dataset) != source_count:
+                raise ValueError(
+                    f"{split_name} preprocessing removed "
+                    f"{source_count - len(prepared_dataset)} fully masked examples. "
+                    "Shorten prompts/contexts or increase data.max_seq_length."
+                )
+        train_supervised_tokens = validate_assistant_supervision(
+            trainer.train_dataset, "Training"
+        )
+        validation_supervised_tokens = validate_assistant_supervision(
+            trainer.eval_dataset, "Validation"
+        )
+        print(
+            "Assistant-only loss enabled: "
+            f"{train_supervised_tokens} training and "
+            f"{validation_supervised_tokens} validation target tokens."
+        )
 
     print(
         f"Ready to train on {torch.cuda.get_device_name(0)} "
